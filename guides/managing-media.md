@@ -32,11 +32,24 @@ versioning enabled) and git keeps only a small JSON record of what exists.
 | Where | What it is | In git? |
 |---|---|---|
 | `public/media/` | your local working copy, and the build input | **no** — git-ignored |
-| `s3://<site-bucket>/media/` | the durable copy; bucket versioning is the history | n/a |
+| `s3://<site-bucket>/media/` | the durable copy; bucket versioning keeps its recent history | n/a |
 | `media-manifest.json` | the record: path, size, sha256, dimensions, what references it | **yes** |
 
 Assets are served at `/media/<name>` — `public/` is copied verbatim into `dist/`,
 so no code is involved.
+
+Versioning does not keep everything. Every deploy re-uploads every file, so
+lifecycle rules (`infra/live/storage.tf`) remove an old version 14 days after
+it is replaced, except the newest 3 old versions of each key, which stay for
+90 days. **A deleted asset is recoverable for 90 days, then gone for good.**
+The previous bytes of an asset you *replaced* under the same name are kept for
+at least 14 days. To recover one, find its version and download it:
+
+```bash
+aws s3api list-object-versions --bucket <site-bucket> --prefix media/<name>
+aws s3api get-object --bucket <site-bucket> --key media/<name> \
+  --version-id <version-id> public/media/<name>
+```
 
 ## Adding an image to a post
 
