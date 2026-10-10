@@ -27,7 +27,7 @@ The Terraform code is organized into the following files:
 -   `function.js`: Contains the JavaScript code for the CloudFront Function that rewrites subdirectory requests to `index.html`.
 -   `outputs.tf`: Defines the outputs of the Terraform stack, such as the S3 bucket name and CloudFront distribution domain.
 -   `providers.tf`: Configures the AWS provider and an additional provider for the `us-east-1` region, which is required for ACM certificates used with CloudFront.
--   `storage.tf`: Defines the S3 bucket for storing the website content, including server-side encryption and versioning.
+-   `storage.tf`: Defines the S3 bucket for storing the website content, including server-side encryption, versioning, and lifecycle rules that expire old versions.
 -   `variables.tf`: Contains the input variables for the Terraform stack, such as the domain name and S3 bucket name.
 -   `versions.tf`: Specifies the required versions of Terraform and the AWS provider.
 

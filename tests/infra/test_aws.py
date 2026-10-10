@@ -104,6 +104,33 @@ class TestSiteBucket:
         status = s3.get_bucket_versioning(Bucket=SITE_BUCKET).get("Status")
         assert status == "Enabled"
 
+    def test_old_versions_expire_in_14_days_and_the_newest_3_in_90(self, s3):
+        # Every deploy re-uploads every file, media included, so old versions
+        # piled up without limit (4.5 GB of them by October 2026). The newest
+        # 3 old versions of each key get longer: once an asset is deleted from
+        # media/, they are the only copy left.
+        rules = s3.get_bucket_lifecycle_configuration(Bucket=SITE_BUCKET)["Rules"]
+        whole_bucket = {
+            (
+                r["NoncurrentVersionExpiration"]["NoncurrentDays"],
+                r["NoncurrentVersionExpiration"].get("NewerNoncurrentVersions"),
+            )
+            for r in rules
+            if r["Status"] == "Enabled" and not r.get("Filter", {}).get("Prefix")
+            and "NoncurrentVersionExpiration" in r
+        }
+        assert whole_bucket == {(14, 3), (90, None)}
+
+    def test_lifecycle_never_expires_a_current_object(self, s3):
+        # A current-version Expiration would delete the live site, and the only
+        # durable copy of every media asset with it.
+        rules = s3.get_bucket_lifecycle_configuration(Bucket=SITE_BUCKET)["Rules"]
+        for rule in rules:
+            expiration = rule.get("Expiration", {})
+            assert "Days" not in expiration and "Date" not in expiration, (
+                f"lifecycle rule {rule.get('ID')!r} expires current objects"
+            )
+
     def test_default_encryption_is_configured(self, s3):
         rules = s3.get_bucket_encryption(Bucket=SITE_BUCKET)[
             "ServerSideEncryptionConfiguration"
