@@ -144,6 +144,22 @@ describe("astro build output", () => {
     }
   });
 
+  // Bing Webmaster Tools flagged /about/ ("Hi, I’m Jon. — Jon Green", 24
+  // characters) as too short. Bing documents no threshold; 40 is where common
+  // SEO tooling starts to warn, and a shorter title rarely says what the page
+  // is. The 404 page is exempt: it is served with a 404 status, never indexed.
+  test("every indexable page has a title of at least 40 characters", () => {
+    const short = [];
+    for (const file of htmlFiles()) {
+      const where = relative(DIST, file);
+      if (where === "404.html") continue;
+      const title = parseHtml(readFileSync(file, "utf-8")).querySelector("title")?.text ?? "";
+      const length = [...title].length;
+      if (length < 40) short.push(`${where}: "${title}" (${length})`);
+    }
+    assert.deepEqual(short, [], `titles under 40 characters:\n${short.join("\n")}`);
+  });
+
   // A canonical link that is merely *absolute* can still be wrong. When every
   // page names the same URL, search engines treat the whole site as duplicates
   // of that one page and drop the rest from the index. So assert the canonical

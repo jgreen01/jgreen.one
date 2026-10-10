@@ -29,7 +29,7 @@ const jsonLd = graphJsonLd([
   breadcrumbJsonLd(crumbs),
 ]);
 ---
-<PageLayout title={`Tag: ${tag}`} description={tagDescription(String(tag), matches.length)} jsonLd={jsonLd}>
+<PageLayout title={`Writing and projects tagged “${tag}” — Jon Green`} description={tagDescription(String(tag), matches.length)} jsonLd={jsonLd}>
   <Breadcrumbs crumbs={crumbs} />
   <h1 class="text-4xl font-bold mb-4">Tag: {tag}</h1>
   {matches.length === 0

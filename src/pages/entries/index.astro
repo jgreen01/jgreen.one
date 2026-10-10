@@ -13,7 +13,7 @@ const jsonLd = collectionPageJsonLd({
   items: all.map((entry) => ({ name: entry.data.title, url: `/entries/${entry.id}/` })),
 });
 ---
-<PageLayout title="All Entries" description={listingDescription("entries", all.length)} jsonLd={jsonLd}>
+<PageLayout title="All Entries — Writing and Projects by Jon Green" description={listingDescription("entries", all.length)} jsonLd={jsonLd}>
   <h1 class="text-4xl font-bold mb-4">All Entries</h1>
   <ul class="list-none mt-8">
     {all.map((entry) => (
