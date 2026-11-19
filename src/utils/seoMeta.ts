@@ -39,7 +39,7 @@ export const SEO_DEFAULTS = {
   site: "https://jgreen.one",
   title: "Jon Green — Software Developer, AI & Data Science",
   description:
-    "Personal site of Jon Green: senior software developer & MCS-DS student. I write about AI/ML, infrastructure-as-code, and full-stack development.",
+    "Personal site of Jon Green: senior software developer building AI and data systems, and data science graduate student. I write about AI-assisted engineering, data and infrastructure-as-code.",
   image: "/media/og-default.png",
   type: "website",
 } as const satisfies Omit<SeoMeta, "url">;

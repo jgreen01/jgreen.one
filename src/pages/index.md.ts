@@ -28,7 +28,7 @@ export const GET: APIRoute = async () => {
     description: SEO_DEFAULTS.description,
     path: "/",
     intro:
-      "Senior software developer focused on reliable, scalable systems and clear, human-centered design. Also studying data science (MCS-DS) and applied ML.",
+      "Senior software developer building production AI and data systems: retrieval and LLM services measured against labeled data, on infrastructure built to last. Also studying data science in UIUC's Master of Computer Science program.",
     entries: listed,
   }), {
     headers: {
