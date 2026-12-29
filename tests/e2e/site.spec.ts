@@ -82,14 +82,23 @@ test.describe("home", () => {
   });
 
   test("'Browse Projects' and 'Read the Blog' resolve", async ({ page }) => {
-    await page.goto("/");
+    // Both links sit under the entry list, which grows as they are scrolled to.
+    // Clicking before it has finished can miss the link as it moves away.
+    const follow = async (name: string) => {
+      await page.goto("/");
+      const link = page.getByRole("link", { name });
+      await expect(async () => {
+        await link.scrollIntoViewIfNeeded();
+        await expect(page.locator("#entry-sentinel")).toBeHidden({ timeout: 500 });
+      }).toPass();
+      await link.click();
+    };
 
-    await page.getByRole("link", { name: "Browse Projects" }).click();
+    await follow("Browse Projects");
     await expect(page).toHaveURL(/\/projects\/$/);
     await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
 
-    await page.goto("/");
-    await page.getByRole("link", { name: "Read the Blog" }).click();
+    await follow("Read the Blog");
     await expect(page).toHaveURL(/\/blog\/$/);
     await expect(page.getByRole("heading", { name: "Blog", level: 1 })).toBeVisible();
   });
@@ -689,6 +698,28 @@ test.describe("transcript page", () => {
  * these check the computed transform — proof the animation actually runs.
  */
 test.describe("footer nazar", () => {
+  type Probe = Window & { midBlinkScale: (el: Element) => number; squash: Promise<number> };
+
+  // Holds a running blink at its midpoint and returns the eye's height scale,
+  // or 1 if nothing is blinking. Called in the same task as the click, so the
+  // 220ms animation cannot be missed.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as Probe).midBlinkScale = (el) => {
+        const blink = el
+          .getAnimations()
+          .find((a) => a instanceof CSSAnimation && a.animationName === "nazar-blink");
+        if (!blink?.effect) return 1;
+
+        blink.pause();
+        blink.currentTime = Number(blink.effect.getComputedTiming().duration) / 2;
+        const { transform } = getComputedStyle(el);
+        blink.play();
+        return transform === "none" ? 1 : new DOMMatrixReadOnly(transform).d;
+      };
+    });
+  });
+
   test("is present and squashes on click", async ({ page }) => {
     // The page observes the eye to blink it on scrolling into view and to run
     // the idle blink. Skip that one element, so only the click can blink it.
@@ -705,21 +736,11 @@ test.describe("footer nazar", () => {
     await eye.scrollIntoViewIfNeeded();
     await expect(eye).toBeVisible();
 
-    // Click and measure in one step, holding the animation at its midpoint, so
-    // the 220ms blink cannot be missed. A bare event rather than `eye.click()`,
-    // which would move the pointer onto the eye, and hovering blinks it too.
+    // A bare event rather than `eye.click()`, which would move the pointer onto
+    // the eye, and hovering blinks it too.
     const scaleY = await eye.evaluate((el) => {
       el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      const blink = el
-        .getAnimations()
-        .find((a) => a instanceof CSSAnimation && a.animationName === "nazar-blink");
-      if (!blink?.effect) return 1; // no click handler, or no keyframes
-
-      blink.pause();
-      blink.currentTime = Number(blink.effect.getComputedTiming().duration) / 2;
-      const { transform } = getComputedStyle(el);
-      blink.play();
-      return transform === "none" ? 1 : new DOMMatrixReadOnly(transform).d;
+      return (window as unknown as Probe).midBlinkScale(el);
     });
 
     expect(scaleY, "the eye did not squash at mid-blink").toBeLessThan(0.5);
@@ -746,17 +767,17 @@ test.describe("footer nazar", () => {
 
     await eye.hover();
     await page.waitForTimeout(400); // let the hover blink run to completion
-    await eye.click();
 
-    const squashed = await eye.evaluate(async (el) => {
-      let smallest = 1;
-      for (let i = 0; i < 24; i += 1) {
-        const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
-        if (m.d < smallest) smallest = m.d;
-        await new Promise((r) => requestAnimationFrame(r));
-      }
-      return smallest;
+    // Added after the page's own click listener, so it runs after the blink has
+    // been started.
+    await eye.evaluate((el) => {
+      const probe = window as unknown as Probe;
+      probe.squash = new Promise((resolve) => {
+        el.addEventListener("click", () => resolve(probe.midBlinkScale(el)), { once: true });
+      });
     });
+    await eye.click();
+    const squashed = await page.evaluate(() => (window as unknown as Probe).squash);
 
     expect(squashed, "clicking after hover did not blink").toBeLessThan(0.5);
   });
