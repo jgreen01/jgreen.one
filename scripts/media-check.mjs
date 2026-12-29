@@ -9,6 +9,10 @@
  *   node scripts/media-check.mjs --pull     # also download anything missing locally
  *   node scripts/media-check.mjs --regen    # rewrite media-manifest.json from disk
  *   node scripts/media-check.mjs --strict   # treat warnings as failures
+ *   node scripts/media-check.mjs --prune-dist  # drop unused, unpushed media from dist/
+ *
+ * An asset that only draft entries use, and that was never pushed, is not
+ * checked: drafts are not built.
  *
  * Exits non-zero on any error-severity finding (or any warning under --strict).
  */
@@ -18,6 +22,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -28,8 +33,11 @@ import {
   WARN,
   OK,
   buildManifest,
+  draftOnlyReferences,
   findMediaReferences,
+  isDraftEntry,
   isManagedAsset,
+  planDistPrune,
   reconcile,
   resolveBucket,
   sha256,
@@ -50,6 +58,7 @@ const offline = flags.has("--offline");
 const pull = flags.has("--pull");
 const regen = flags.has("--regen");
 const strict = flags.has("--strict");
+const pruneDist = flags.has("--prune-dist");
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -108,8 +117,10 @@ function scanContentReferences() {
     }
   };
 
-  for (const file of walk(ENTRIES_DIR).filter((f) => /\.mdx?$/.test(f))) {
-    record(file, relative(CONTENT_DIR, file).replace(/\.mdx?$/, ""));
+  for (const dir of ["entries", "pages", "transcripts"]) {
+    for (const file of markdownIn(join(CONTENT_DIR, dir))) {
+      record(file, contentId(file));
+    }
   }
 
   for (const dir of ["src/utils", "src/components", "src/layouts", "src/pages"]) {
@@ -119,6 +130,54 @@ function scanContentReferences() {
   }
 
   return byPath;
+}
+
+const markdownIn = (dir) => walk(dir).filter((f) => /\.mdx?$/.test(f));
+const contentId = (file) => relative(CONTENT_DIR, file).split("\\").join("/").replace(/\.mdx?$/, "");
+
+/**
+ * Referrer ids of the content that is not built: entries marked `draft: true`,
+ * and the transcripts of those entries.
+ */
+function draftReferrers() {
+  const drafts = new Set(
+    markdownIn(ENTRIES_DIR)
+      .filter((f) => isDraftEntry(readFileSync(f, "utf-8")))
+      .map(contentId),
+  );
+  for (const file of markdownIn(join(CONTENT_DIR, "transcripts"))) {
+    const parent = /^entry:[ \t]*["']?([^"'\s#]+)/m.exec(readFileSync(file, "utf-8"))?.[1];
+    if (drafts.has(`entries/${parent}`)) drafts.add(contentId(file));
+  }
+  return drafts;
+}
+
+/**
+ * Astro copies all of public/ into dist/, so unpushed media has to be taken
+ * back out before a sync. This goes by what was built, not by the sources: it
+ * is the built pages that would break.
+ *
+ * @returns {string[]} unpushed files that built pages use
+ */
+function pruneDistMedia(manifest) {
+  const distDir = join(ROOT, "dist");
+  const distMedia = join(distDir, "media");
+  const rendered = walk(distDir)
+    .filter((f) => /\.(html|md|txt|xml|json|js|css|vtt|webmanifest)$/.test(f))
+    .map((f) => readFileSync(f, "utf-8"))
+    .join("\n");
+  const referenced = new Set(findMediaReferences(rendered));
+
+  const { remove, broken } = planDistPrune({
+    files: walk(distMedia).map((f) => relative(distMedia, f).split("\\").join("/")),
+    manifest,
+    isUsed: (path) => referenced.has(path) || rendered.includes(`/media/${path}`),
+  });
+  for (const path of remove) {
+    rmSync(join(distMedia, path));
+    console.log(`media-check: removed unused, unpushed ${path} from dist/`);
+  }
+  return broken;
 }
 
 function bucketName(manifestDoc) {
@@ -190,6 +249,7 @@ function main() {
   const local = readLocalAssets();
   const referencesByPath = scanContentReferences();
   const references = Object.keys(referencesByPath);
+  const draftOnly = draftOnlyReferences(referencesByPath, draftReferrers());
 
   if (regen) {
     manifest = buildManifest(local, { previous: manifest, referencesByPath });
@@ -212,7 +272,15 @@ function main() {
     }
   }
 
-  let findings = reconcile({ manifest, local, s3, references });
+  if (pruneDist) {
+    const broken = pruneDistMedia(manifest);
+    for (const path of broken) {
+      console.error(`media-check: the built site uses ${path}, which has not been pushed`);
+    }
+    if (broken.length > 0) process.exit(1);
+  }
+
+  let findings = reconcile({ manifest, local, s3, references, draftOnly });
 
   if (pull && bucket) {
     const pullable = findings.filter((f) => f.action === "pull");
@@ -221,7 +289,7 @@ function main() {
       pullAsset(bucket, f.path);
     }
     if (pullable.length > 0) {
-      findings = reconcile({ manifest, local: readLocalAssets(), s3, references });
+      findings = reconcile({ manifest, local: readLocalAssets(), s3, references, draftOnly });
     }
   }
 

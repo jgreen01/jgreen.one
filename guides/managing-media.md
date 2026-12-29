@@ -184,6 +184,7 @@ Useful flags on `node scripts/media-check.mjs`:
 | `local-hash-mismatch` | error | Your local file differs from the manifest. If you edited it deliberately, `npm run media:push`. |
 | `s3-hash-mismatch` | error | The bucket and the manifest disagree. Work out which is right before touching either. |
 | `broken-reference` | error | A post points at an asset nobody manages. Fix the path, or add the file and push it. |
+| `draft-only` | ok | Only a draft uses this asset and it was never pushed, so it is not checked. Publishing the draft turns the check back on. After the build, `deploy.sh` removes from `dist/` any file that is not in the manifest and that no built page uses, and stops if a built page does use one. `media:push` still uploads it. |
 | `orphan-in-s3` | warn | Something in the bucket is not in the manifest — usually a leftover. |
 | `untracked-local` | warn | You added a file and have not pushed it yet. |
 | `unreferenced` | warn | Nothing points at this asset. A deletion candidate, once you are sure. |

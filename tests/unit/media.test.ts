@@ -13,6 +13,9 @@ import {
   reconcile,
   resolveBucket,
   shouldFail,
+  isDraftEntry,
+  draftOnlyReferences,
+  draftOnlyUnmanaged,
 } from "../../scripts/lib/media.mjs";
 
 const HASH_A = "a".repeat(64);
@@ -482,5 +485,54 @@ describe("against the recorded S3 listing", () => {
     });
     expect(codes(findings)).not.toContain("s3-hash-mismatch");
     expect(findings.find((f) => f.action === "pull")).toBeDefined();
+  });
+});
+
+describe("draft entries", () => {
+  it("reads draft status from the frontmatter only", () => {
+    expect(isDraftEntry('---\ntitle: "x"\ndraft: true\n---\nbody')).toBe(true);
+    expect(isDraftEntry("---\ndraft: true # not ready\n---\n")).toBe(true);
+    expect(isDraftEntry("---\ndraft: false\n---\n")).toBe(false);
+    expect(isDraftEntry('---\ntitle: "x"\n---\n')).toBe(false);
+    expect(isDraftEntry("---\ndraft: false\n---\n\ndraft: true\n")).toBe(false);
+  });
+
+  it("counts an asset as draft-only when every referrer is a draft", () => {
+    const byPath = {
+      "a.png": ["entries/wip"],
+      "b.png": ["entries/wip", "entries/live"],
+      "c.png": ["entries/live"],
+    };
+    expect(draftOnlyReferences(byPath, new Set(["entries/wip"]))).toEqual(["a.png"]);
+  });
+
+  it("does not check a draft's screenshot that was never pushed", () => {
+    const findings = reconcile({
+      manifest: [],
+      local: [{ path: "wip.png", sha256: HASH_A }],
+      s3: null,
+      references: ["wip.png"],
+      draftOnly: ["wip.png"],
+    });
+    expect(shouldFail(findings, { strict: true })).toBe(false);
+    expect(findings).toMatchObject([{ severity: OK, code: "draft-only", path: "wip.png" }]);
+  });
+
+  it("still checks a managed asset that only a draft uses", () => {
+    const findings = reconcile({
+      manifest: [
+        { path: "wip.png", bytes: 1, sha256: HASH_A, referencedBy: ["entries/wip"] },
+      ],
+      local: [{ path: "wip.png", sha256: HASH_B }],
+      s3: null,
+      references: ["wip.png"],
+      draftOnly: ["wip.png"],
+    });
+    expect(findings.map((f) => f.code)).toContain("local-hash-mismatch");
+  });
+
+  it("keeps unpushed draft assets out of a deploy, and only those", () => {
+    const manifest = [{ path: "pushed.png", bytes: 1, sha256: HASH_A }];
+    expect(draftOnlyUnmanaged(["pushed.png", "wip.png"], manifest)).toEqual(["wip.png"]);
   });
 });

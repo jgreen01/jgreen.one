@@ -6,6 +6,7 @@
  * results in here.
  */
 import { createHash } from "node:crypto";
+import { posix } from "node:path";
 
 /**
  * @typedef {object} ManifestEntry
@@ -133,13 +134,66 @@ export function isManagedAsset(path) {
  *
  * Covers frontmatter (`heroImage: "/media/x.png"`) and Markdown bodies
  * (`![alt](/media/x.png)`) alike — both are just text containing the path.
+ * Paths come back decoded and normalized, so two spellings of one file
+ * (`a%20b.png`, `dir/./a.png`) compare equal to its name on disk.
  */
 export function findMediaReferences(text) {
   const found = new Set();
-  for (const [, path] of text.matchAll(/\/media\/([A-Za-z0-9._\-/]+)/g)) {
-    found.add(path);
+  for (const [, raw] of text.matchAll(/\/media\/([A-Za-z0-9._\-/%]+)/g)) {
+    let path = raw;
+    try {
+      path = decodeURIComponent(raw);
+    } catch {
+      // A stray `%` in prose; keep it as written.
+    }
+    found.add(posix.normalize(path));
   }
   return [...found];
+}
+
+/** Whether an entry's frontmatter marks it as a draft. */
+export function isDraftEntry(text) {
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
+  // The spellings YAML reads as a boolean. A quoted "true" is a string, which
+  // the content schema rejects.
+  return /^(["']?)draft\1:[ \t]*(true|True|TRUE)[ \t]*(#.*)?$/m.test(frontmatter);
+}
+
+/**
+ * Asset paths that nothing but drafts point at.
+ *
+ * @param {Record<string, string[]>} referencesByPath from the content scan
+ * @param {Set<string>} drafts referrers that are draft entries
+ */
+export function draftOnlyReferences(referencesByPath, drafts) {
+  return Object.keys(referencesByPath).filter((path) =>
+    referencesByPath[path].every((referrer) => drafts.has(referrer)),
+  );
+}
+
+/** Draft-only assets that were never pushed. */
+export function draftOnlyUnmanaged(draftOnly, manifest) {
+  const managed = new Set(manifest.map((entry) => entry.path));
+  return draftOnly.filter((path) => !managed.has(path));
+}
+
+/**
+ * Sorts the unpushed files in a build into those nothing uses, which can be
+ * left out of a deploy, and those a built page needs, which must stop it.
+ * A file in the manifest is never in either list.
+ *
+ * @param {object} options
+ * @param {string[]} options.files paths under `dist/media/`
+ * @param {ManifestEntry[]} options.manifest
+ * @param {(path: string) => boolean} options.isUsed by the built site
+ */
+export function planDistPrune({ files, manifest, isUsed }) {
+  const managed = new Set(manifest.map((entry) => entry.path));
+  const unpushed = files.filter((path) => !managed.has(path));
+  return {
+    remove: unpushed.filter((path) => !isUsed(path)),
+    broken: unpushed.filter(isUsed),
+  };
 }
 
 /**
@@ -194,9 +248,16 @@ const finding = (severity, code, path, message, action = null) => ({
  * @param {LocalAsset[]} [views.local] found under `public/media/`
  * @param {S3Asset[]|null} [views.s3] from the bucket, or `null` in offline mode
  * @param {string[]} [views.references] asset paths referenced by content or code
+ * @param {string[]} [views.draftOnly] referenced paths that only drafts use
  * @returns {Finding[]} findings, most severe first
  */
-export function reconcile({ manifest = [], local = [], s3 = null, references = [] }) {
+export function reconcile({
+  manifest = [],
+  local = [],
+  s3 = null,
+  references = [],
+  draftOnly = [],
+}) {
   const findings = [];
   const manifestByPath = new Map(manifest.map((entry) => [entry.path, entry]));
   const localByPath = new Map(local.map((file) => [file.path, file]));
@@ -264,8 +325,16 @@ export function reconcile({ manifest = [], local = [], s3 = null, references = [
     }
   }
 
+  // A draft is not built, so an image it has not pushed yet is not a problem.
+  const unchecked = new Set(draftOnlyUnmanaged(draftOnly, manifest));
+  for (const path of unchecked) {
+    findings.push(
+      finding(OK, "draft-only", path, "used only by a draft and not pushed; not checked"),
+    );
+  }
+
   for (const file of local) {
-    if (!manifestByPath.has(file.path)) {
+    if (!manifestByPath.has(file.path) && !unchecked.has(file.path)) {
       findings.push(
         finding(
           WARN,
@@ -288,7 +357,7 @@ export function reconcile({ manifest = [], local = [], s3 = null, references = [
   }
 
   for (const path of references) {
-    if (!manifestByPath.has(path)) {
+    if (!manifestByPath.has(path) && !unchecked.has(path)) {
       findings.push(
         finding(
           ERROR,

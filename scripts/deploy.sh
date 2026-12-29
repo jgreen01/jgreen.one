@@ -43,6 +43,10 @@ echo "Testing the CloudFront function in the real runtime..."
 # 2) Build Astro
 echo "Building Astro site..."
 npm run build   # outputs to ./dist
+# Astro copies all of public/ into dist/, so unpushed media (a draft's
+# screenshot, say) has to be taken back out before the sync. Stops the deploy if
+# a built page needs one of those files.
+node scripts/media-check.mjs --offline --prune-dist
 
 # 3) Audit the build before any of it ships.
 # Lighthouse judges the HTML, so the defects it catches -- a canonical naming
