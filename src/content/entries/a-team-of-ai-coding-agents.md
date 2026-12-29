@@ -56,7 +56,7 @@ I no longer read every line. I do personally review the security-critical parts 
 
 How long it takes depends on the job. Light refactoring, or a few small changes across the stack, can finish in minutes. A large feature that touches every level of the stack often takes several hours. I don't walk away for those hours. I talk with the manager throughout, about the work and the problems that come up. That keeps the build going smoothly. It's also how I stop the agents from building something overly complex, or something that doesn't quite fit what we need.
 
-The real power is in the big jobs. I can load the team up with something complex that would have taken weeks or months before AI, then watch them collaborate and build it within a day or two. Many people have said this before, but it never stops feeling magical to me.
+The real power is in the big jobs. I can load the team up with something complex that would have taken weeks or months before AI, then watch them collaborate and build it within a few days. Many people have said this before, but it never stops feeling magical to me.
 
 From September 18 to December 4, about eleven weeks, my own work came to **1,128 commits** written with the agents (1,111 without cherry-picked copies), **32 tasks** built and closed, across **10 repos**. These are counts, and commits are easy to inflate. I haven't built the same thing both ways, so I can't give you a measured speedup. It is still a pace I couldn't reach alone.
 
