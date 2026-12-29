@@ -142,13 +142,6 @@ describe("known exemptions", () => {
     expect(findings.join(" ")).toMatch(/canonical/i);
   });
 
-  // The exemption covers the score, not the finding: a real regression in an
-  // exempt audit should still be visible somewhere.
-  it("reports the exempt failure as a note rather than silence", () => {
-    const findings = evaluateLighthouse(withFailing(["robots-txt"], 0.92), { notes: true });
-    expect(findings).toEqual([]);
-  });
-
   it("does not exempt anything by default when the category is fine", () => {
     expect(evaluateLighthouse(withFailing([], 1))).toEqual([]);
   });

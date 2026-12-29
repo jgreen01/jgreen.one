@@ -45,6 +45,7 @@
     "node-html-parser": "^9.0.2",
     "robots-parser": "^3.0.1",
     "sass": "^1.103.1",
+    "sharp": "^0.33.5",
     "vitest": "^4.1.11"
   }
 }

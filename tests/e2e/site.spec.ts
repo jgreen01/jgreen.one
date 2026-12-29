@@ -689,27 +689,40 @@ test.describe("transcript page", () => {
  * these check the computed transform — proof the animation actually runs.
  */
 test.describe("footer nazar", () => {
-  test("is present and squashes when tapped", async ({ page }) => {
+  test("is present and squashes on click", async ({ page }) => {
+    // The page observes the eye to blink it on scrolling into view and to run
+    // the idle blink. Skip that one element, so only the click can blink it.
+    // The API stays in place: without it the script starts the idle timer.
+    await page.addInitScript(() => {
+      window.IntersectionObserver = class extends IntersectionObserver {
+        override observe(target: Element) {
+          if (!target.matches(".nazar")) super.observe(target);
+        }
+      };
+    });
     await gotoClean(page, "/");
     const eye = page.locator(".nazar");
     await eye.scrollIntoViewIfNeeded();
     await expect(eye).toBeVisible();
 
-    await eye.click();
+    // Click and measure in one step, holding the animation at its midpoint, so
+    // the 220ms blink cannot be missed. A bare event rather than `eye.click()`,
+    // which would move the pointer onto the eye, and hovering blinks it too.
+    const scaleY = await eye.evaluate((el) => {
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      const blink = el
+        .getAnimations()
+        .find((a) => a instanceof CSSAnimation && a.animationName === "nazar-blink");
+      if (!blink?.effect) return 1; // no click handler, or no keyframes
 
-    // Sampled mid-blink: the keyframe squashes the Y axis toward nothing, so
-    // the matrix must show a vertical scale well below 1 at some point.
-    const minScaleY = await eye.evaluate(async (el) => {
-      let smallest = 1;
-      for (let i = 0; i < 24; i += 1) {
-        const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
-        if (m.d < smallest) smallest = m.d;
-        await new Promise((r) => requestAnimationFrame(r));
-      }
-      return smallest;
+      blink.pause();
+      blink.currentTime = Number(blink.effect.getComputedTiming().duration) / 2;
+      const { transform } = getComputedStyle(el);
+      blink.play();
+      return transform === "none" ? 1 : new DOMMatrixReadOnly(transform).d;
     });
 
-    expect(minScaleY, "the eye never squashed — is the keyframe running?").toBeLessThan(0.5);
+    expect(scaleY, "the eye did not squash at mid-blink").toBeLessThan(0.5);
   });
 
   test("clears its own class so it can blink again", async ({ page }) => {

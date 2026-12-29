@@ -77,6 +77,9 @@ jobs:
   e2e:
     name: End-to-end (Playwright)
     runs-on: ubuntu-latest
+    # A normal run takes minutes. Without a limit a hung server held the job
+    # until GitHub's six-hour cap.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -108,6 +111,11 @@ jobs:
       - name: Install browser system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium firefox webkit
+
+      # public/media/ is git-ignored and CI has no AWS credentials (task 9), so
+      # stand in for the images the pages link to.
+      - name: Generate placeholder media
+        run: node scripts/media-placeholders.mjs
 
       - name: Run E2E suite
         # WebKit is opt-in locally (its network process needs system libraries

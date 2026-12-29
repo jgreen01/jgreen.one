@@ -7,10 +7,11 @@ const BASE_URL = "http://localhost:4321";
  * Builds the site and starts the preview server for the E2E run.
  *
  * This lives here rather than in Playwright's `webServer` because Astro 7's
- * `astro preview` **daemonizes and returns immediately** — Playwright requires a
- * command that stays in the foreground and reports
- * "Process from config.webServer exited early" when it does not. (Astro's own
- * `--background` flag implies foreground is the default; as of 7.2.9 it is not.)
+ * `astro preview` **daemonizes and returns immediately** when it detects an AI
+ * agent, and Playwright then reports "Process from config.webServer exited
+ * early". Without an agent (CI, a plain shell) it stays in the foreground
+ * instead, so `--background` is passed explicitly to get one behaviour
+ * everywhere. Without the flag the call below never returns in CI.
  *
  * Running the build here also guarantees the suite tests current output rather
  * than whatever stale `dist/` happened to be lying around.
@@ -38,7 +39,7 @@ export default async function globalSetup() {
   }
 
   execSync("npm run build", { stdio: "inherit" });
-  execFileSync("npx", ["astro", "preview"], { stdio: "inherit" });
+  execFileSync("npx", ["astro", "preview", "--background"], { stdio: "inherit" });
 
   await waitForServer();
 }

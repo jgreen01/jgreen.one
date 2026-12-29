@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { isUnpulledMedia } from "./media-url";
 
 /**
  * Whether the managed media assets are present on disk.
@@ -15,6 +16,12 @@ const MEDIA_DIR = fileURLToPath(new URL("../../public/media", import.meta.url));
 
 export const mediaAvailable =
   existsSync(MEDIA_DIR) && readdirSync(MEDIA_DIR).some((f) => /\.(png|jpe?g|webp)$/i.test(f));
+
+const MANIFEST = fileURLToPath(new URL("../../media-manifest.json", import.meta.url));
+
+const managedMedia: ReadonlySet<string> = new Set(
+  (JSON.parse(readFileSync(MANIFEST, "utf8")).assets as { path: string }[]).map((a) => a.path),
+);
 
 /** Every route the site builds a top-level page for. */
 export const CORE_PAGES = [
@@ -82,15 +89,14 @@ export function collectPageErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() !== "error") return;
-    // Without the media bytes every hero image 404s, and the browser logs a
-    // failed-resource error for each. That is the expected state of a checkout
-    // that has not pulled — it says nothing about the page's own scripts, which
-    // is what this collector is for. Only ignored when the assets are genuinely
-    // absent, so a real /media/ 404 still fails a normal run.
+    // A managed asset this checkout has not pulled 404s, and the browser logs
+    // it. That says nothing about the page's own scripts, which is what this
+    // collector is for.
     // The URL is in location(), not text() — Chromium's message is just
     // "Failed to load resource: ... 404 (Not Found)".
     const url = message.location()?.url ?? "";
-    if (!mediaAvailable && url.includes("/media/")) return;
+    const onDisk = (path: string) => existsSync(`${MEDIA_DIR}/${path}`);
+    if (isUnpulledMedia(url, message.text(), managedMedia, onDisk)) return;
     errors.push(`console.error: ${message.text()}`);
   });
   page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
