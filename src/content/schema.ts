@@ -20,7 +20,6 @@ export const entrySchema = z.object({
   pubDate: z.coerce.date().describe("Publish date (YYYY-MM-DD)"),
   updatedDate: z.coerce.date().optional().describe("Last updated date, optional"),
   kind: z.enum(["project", "blog"]).default("blog"),
-  showInProjects: z.boolean().default(false).describe("Also list a blog post on /projects/"),
   tags: z.array(z.string()).default([]).describe("Keywords like 'ai', 'ml', 'astro'"),
   heroImage: z
     .string()

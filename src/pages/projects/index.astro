@@ -2,11 +2,13 @@
 import PageLayout from "../../layouts/PageLayout.astro";
 import EntryCard from "../../components/EntryCard.astro";
 import { getCollection } from "astro:content";
-import { filterDrafts, forProjectsPage, sortByDate } from "../../utils/entries";
+import { filterByKind, filterDrafts, sortByDate } from "../../utils/entries";
 import { collectionPageJsonLd } from "../../utils/structuredData";
 import { listingDescription } from "../../utils/pageDescription";
 
-const projects = sortByDate(forProjectsPage(filterDrafts(await getCollection("entries"))));
+const projects = sortByDate(
+  filterByKind(filterDrafts(await getCollection("entries")), "project"),
+);
 const jsonLd = collectionPageJsonLd({
   name: "Projects",
   url: "/projects/",

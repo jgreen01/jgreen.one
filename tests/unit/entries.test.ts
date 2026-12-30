@@ -3,7 +3,6 @@ import {
   filterDrafts,
   sortByDate,
   filterByKind,
-  forProjectsPage,
   filterByTag,
   uniqueTags,
   aggregateTags,
@@ -185,25 +184,5 @@ describe("entries with no tags key", () => {
   it("filterDrafts and sortByDate are unaffected", () => {
     expect(filterDrafts(entryWithoutTags)).toHaveLength(1);
     expect(sortByDate(entryWithoutTags)).toHaveLength(1);
-  });
-});
-
-describe("forProjectsPage", () => {
-  const entry = (kind: "blog" | "project", showInProjects?: boolean) => ({
-    data: { pubDate: new Date("2026-01-01"), kind, tags: [], draft: false, showInProjects },
-  });
-
-  it("lists projects, and blog posts that opt in", () => {
-    const project = entry("project");
-    const flagged = entry("blog", true);
-    expect(forProjectsPage([project, entry("blog"), flagged, entry("blog", false)])).toEqual([
-      project,
-      flagged,
-    ]);
-  });
-
-  it("leaves a flagged post in the blog listing", () => {
-    const flagged = entry("blog", true);
-    expect(filterByKind([flagged], "blog")).toEqual([flagged]);
   });
 });

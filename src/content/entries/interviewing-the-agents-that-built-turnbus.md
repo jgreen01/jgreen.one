@@ -4,8 +4,7 @@ description: "turnbus lets Claude Code, Codex and Antigravity sessions on one ma
 author: "Jon Green"
 pubDate: 2026-12-29
 heroImage: "/media/interviewing-the-agents-that-built-turnbus.webp"
-kind: "blog"
-showInProjects: true
+kind: "project"
 tags: ["ai", "agents", "mcp", "turnbus", "interview"]
 draft: false
 ---

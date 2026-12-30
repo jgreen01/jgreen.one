@@ -17,7 +17,6 @@ export interface EntryLike {
     kind: "blog" | "project";
     tags: string[];
     draft: boolean;
-    showInProjects?: boolean;
   };
 }
 
@@ -37,14 +36,6 @@ export function filterByKind<T extends EntryLike>(
   kind: "blog" | "project",
 ): T[] {
   return entries.filter((entry) => entry.data.kind === kind);
-}
-
-/**
- * What the Projects page lists: every project, plus any blog post that sets
- * `showInProjects`. The post stays a blog post everywhere else.
- */
-export function forProjectsPage<T extends EntryLike>(entries: readonly T[]): T[] {
-  return entries.filter((entry) => entry.data.kind === "project" || entry.data.showInProjects);
 }
 
 /** Keeps only entries carrying the given tag (exact, case-sensitive match). */
