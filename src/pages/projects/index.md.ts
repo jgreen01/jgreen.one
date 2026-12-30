@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
-import { filterByKind, filterDrafts, sortByDate } from "../../utils/entries";
+import { filterDrafts, forProjectsPage, sortByDate } from "../../utils/entries";
 import { listingMarkdown } from "../../utils/pageMarkdown";
 
 export const prerender = true;
@@ -12,7 +12,7 @@ export const prerender = true;
  * cannot describe different sets of entries.
  */
 export const GET: APIRoute = async () => {
-  const published = sortByDate(filterByKind(filterDrafts(await getCollection("entries")), "project"));
+  const published = sortByDate(forProjectsPage(filterDrafts(await getCollection("entries"))));
   const listed = published.map((entry) => ({
     id: entry.id,
     title: entry.data.title,

@@ -5,6 +5,7 @@ author: "Jon Green"
 pubDate: 2026-12-29
 heroImage: "/media/interviewing-the-agents-that-built-turnbus.webp"
 kind: "blog"
+showInProjects: true
 tags: ["ai", "agents", "mcp", "turnbus", "interview"]
 draft: false
 ---
