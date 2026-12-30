@@ -261,7 +261,7 @@ npm test           # Vitest unit tests — the inner loop, ~2s
 npm run test:watch # same, in watch mode
 npm run test:cover # with a coverage report
 npm run test:build # build integration: astro build + assertions on dist/ (~13s)
-npm run test:e2e   # Playwright across chromium, firefox, mobile (~70s)
+npm run test:e2e   # Playwright: chromium and mobile (CI adds firefox and webkit)
 npm run test:e2e:ui     # Playwright UI mode — time-travel debugger, pick selectors
 npm run test:e2e:headed # watch the tests drive a real browser
 npm run test:e2e:debug  # inspector, pauses on each step
@@ -286,11 +286,17 @@ lives there is untestable by everything except Playwright.
 on every metric, so a short table is good news. A missing row means either "perfect" or
 "never loaded" — check the `html` or `json` report to tell them apart.
 
-**WebKit is opt-in.** `npm run test:e2e` runs chromium, firefox and a Chromium-driven
-iPhone 13 project. WebKit needs system libraries that `npx playwright install` alone
-does not provide; without them its network process dies on every HTTP navigation. Run
-`npx playwright install-deps webkit` (needs sudo), then `E2E_WEBKIT=1 npm run test:e2e`.
-CI installs the deps and sets the flag.
+**Firefox and WebKit run in CI.** Locally, `npm run test:e2e` runs chromium and a
+Chromium-driven iPhone 13 project. `E2E_FIREFOX=1 npm run test:e2e` adds Firefox;
+run it when a change could behave differently across engines. WebKit needs system
+libraries that `npx playwright install` alone does not provide; without them its
+network process dies on every HTTP navigation. Run `npx playwright install-deps
+webkit` (needs sudo), then `E2E_WEBKIT=1 npm run test:e2e`. CI installs the deps
+and runs all of them.
+
+**Local browser runs are limited** to one to three workers, depending on load and
+free memory, at low priority (`tests/e2e/workers.ts`). Run one full suite at a
+time. Browser temp files go to `~/.cache/jgreen-pw-tmp`, not `/tmp`.
 
 ## Validation
 
