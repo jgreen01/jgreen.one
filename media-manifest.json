@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-29",
+  "generatedAt": "2026-12-30",
   "bucket": "jgreen-one-site",
   "assets": [
     {
@@ -40,6 +40,18 @@
       ]
     },
     {
+      "path": "interviewing-the-agents-that-built-turnbus.webp",
+      "bytes": 94036,
+      "sha256": "8766405da19c5fc3232e658117e27010bc41e73da67cdbb68eb2ffe49cd9d328",
+      "width": 1672,
+      "height": 941,
+      "contentType": "image/webp",
+      "addedAt": "2026-12-30",
+      "referencedBy": [
+        "entries/interviewing-the-agents-that-built-turnbus"
+      ]
+    },
+    {
       "path": "making-sense-of-ai-job-disruption.webp",
       "bytes": 105608,
       "sha256": "ab46144d3d072a85d675160c5fc80f96e998aafc2c1cdd4d1b05b295e589f43d",
@@ -72,7 +84,8 @@
       "contentType": "video/mp4",
       "addedAt": "2026-09-01",
       "referencedBy": [
-        "entries/practical-workflow-for-ai-coding-assistants"
+        "entries/practical-workflow-for-ai-coding-assistants",
+        "transcripts/practical-workflow-for-ai-coding-assistants"
       ]
     },
     {
@@ -84,7 +97,8 @@
       "contentType": "application/pdf",
       "addedAt": "2026-09-01",
       "referencedBy": [
-        "entries/practical-workflow-for-ai-coding-assistants"
+        "entries/practical-workflow-for-ai-coding-assistants",
+        "transcripts/practical-workflow-for-ai-coding-assistants"
       ]
     },
     {
@@ -133,6 +147,18 @@
       "addedAt": "2026-09-09",
       "referencedBy": [
         "entries/this-site"
+      ]
+    },
+    {
+      "path": "turnbus-operator-ui.webp",
+      "bytes": 75472,
+      "sha256": "3fe766f2f89c83bf2980a716c633973116c893a48637ddd75f832a40687d473d",
+      "width": 1600,
+      "height": 950,
+      "contentType": "image/webp",
+      "addedAt": "2026-12-30",
+      "referencedBy": [
+        "entries/interviewing-the-agents-that-built-turnbus"
       ]
     }
   ]
